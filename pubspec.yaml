@@ -3,7 +3,7 @@ description: >-
   Paystack checkout in a Flutter bottom-sheet modal. Intercepts Paystack's
   redirects for reliable success, cancel and error callbacks, with a hook for
   server-side verification.
-version: 1.1.0
+version: 1.0.7
 repository: https://github.com/Shegzzy/flutter_paystack_modal
 issue_tracker: https://github.com/Shegzzy/flutter_paystack_modal/issues
 topics:
