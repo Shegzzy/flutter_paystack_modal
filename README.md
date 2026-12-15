@@ -5,13 +5,6 @@
 
 Paystack checkout inside a Flutter bottom-sheet modal, built on webview_flutter with a fully controlled WebViewController and no third-party Paystack SDK.
 
-<!-- Add screenshots here once they're in the repo, e.g.
-<p>
-  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/checkout.png" width="260" alt="Checkout in the bottom sheet">
-  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/verifying.png" width="260" alt="Verifying the payment">
-</p>
--->
-
 ## Why this package?
 
 Existing Paystack packages rely on the Paystack JS SDK's own callback mechanism to fire `onSuccess` and `onClosed`. If the WebView closes before the JS has a chance to fire those events, the callbacks never arrive — and your app never learns whether the user paid.
