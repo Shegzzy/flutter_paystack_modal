@@ -45,7 +45,8 @@ class PaystackConfig {
   }
 
   /// Human-readable amount string, e.g. `₦1,500.00`.
-  String get formattedAmount => AmountFormatter.format(amountInSubunit, currency);
+  String get formattedAmount =>
+      AmountFormatter.format(amountInSubunit, currency);
 
   bool get isAuthUrlMode => mode == PaystackMode.authUrl;
 }

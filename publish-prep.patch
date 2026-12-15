@@ -1,0 +1,604 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 8194065..d810cea 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,28 @@
++## 1.1.0
++
++* First release on pub.dev.
++* New main import: `package:flutter_paystack_modal/flutter_paystack_modal.dart`. The old `paystack_bottomsheet.dart` import still works but is deprecated.
++* Minimum versions are now Dart 3.6 and Flutter 3.27, which the code already needed (`Color.withValues`, `PopScope.onPopInvokedWithResult`, `webview_flutter` 4.10).
++* Added an `example/` app.
++* README: platform setup (Android minSdk 24, iOS 13), `PaymentCancelled` documented, install snippet updated.
++* Added `repository`, `issue_tracker` and `topics` to `pubspec.yaml`.
++
++## 1.0.5
++
++* Added the MIT license.
++
++## 1.0.4
++
++* Changelog updates.
++
++## 1.0.3
++
++* Corrected the homepage URL in `pubspec.yaml`.
++
++## 1.0.2
++
++* Renamed the package to `flutter_paystack_modal` and expanded the README.
++
+ ## 1.0.1
+ 
+ * Documentation improvements and naming cleanup.
+diff --git a/README.md b/README.md
+index 44f8377..ea080d0 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,16 @@
+ # flutter_paystack_modal
+ 
+-A Flutter package that opens Paystack's checkout inside a bottom-sheet modal using a fully-controlled `WebViewController` — built from scratch on `webview_flutter`, with no dependency on `flutter_paystack_plus` or `paystack_payment`.
++[![pub package](https://img.shields.io/pub/v/flutter_paystack_modal.svg)](https://pub.dev/packages/flutter_paystack_modal)
++[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
++
++Paystack checkout inside a Flutter bottom-sheet modal, built on `webview_flutter` with a fully controlled `WebViewController`. No dependency on `flutter_paystack_plus` or `paystack_payment`.
++
++<!-- Add screenshots here once they're in the repo, e.g.
++<p>
++  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/checkout.png" width="260" alt="Checkout in the bottom sheet">
++  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/verifying.png" width="260" alt="Verifying the payment">
++</p>
++-->
+ 
+ ## Why this package?
+ 
+@@ -11,46 +21,45 @@ Existing Paystack packages rely on the Paystack JS SDK's own callback mechanism
+ **Other things it gets right:**
+ 
+ - **Verification is part of the flow.** The `onVerify` hook runs your backend verification *between* Paystack's redirect and `onSuccess`, so "success" in your app always means "verified on your server" — never just "the WebView said so."
+-- **Exhaustive payment states.** The flow is modelled as a sealed `PaymentState` class (`PaymentIdle`, `PaymentLoading`, `PaymentReady`, `PaymentVerifying`, `PaymentSuccess`, `PaymentError`) — the compiler forces you to handle every case.
++- **Clear payment states.** The sheet tracks the whole flow as a sealed `PaymentState` (loading, ready, verifying, success, cancelled, error) and handles each one, so a payment never ends in a silent, unknown state.
+ - **Backend-first by design.** Production mode expects a server-initialized transaction (`authorization_url` + `reference`); your secret key never touches the client.
+ 
+ ## Installation
+ 
+-```yaml
+-dependencies:
+-  flutter_paystack_modal: ^1.0.1
++```sh
++flutter pub add flutter_paystack_modal
+ ```
+ 
+-Or straight from GitHub while it's not yet on pub.dev:
++Then import it:
+ 
+-```yaml
+-dependencies:
+-  flutter_paystack_modal:
+-    git:
+-      url: https://github.com/Shegzzy/flutter_paystack_modal
++```dart
++import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
+ ```
+ 
+-### Android — cleartext traffic (test keys only)
++### Requirements
++
++| | Minimum |
++| --- | --- |
++| Flutter | 3.27 |
++| Dart | 3.6 |
++| Android | API 24 (`minSdk = 24`) |
++| iOS | 13.0 |
+ 
+-In `android/app/src/main/AndroidManifest.xml`, inside `<application>`:
++### Android
++
++Set `minSdk` to at least 24 in `android/app/build.gradle(.kts)`, and make sure the main `android/app/src/main/AndroidManifest.xml` (not just the debug one) has internet access:
+ 
+ ```xml
+-android:usesCleartextTraffic="true"
++<uses-permission android:name="android.permission.INTERNET"/>
+ ```
+ 
+-### iOS — arbitrary loads (test keys only)
++### iOS
+ 
+-In `ios/Runner/Info.plist`:
++Set the iOS deployment target to 13.0 or higher. No other setup is needed: Paystack's checkout is served over HTTPS.
+ 
+-```xml
+-<key>NSAppTransportSecurity</key>
+-<dict>
+-  <key>NSAllowsArbitraryLoads</key>
+-  <true/>
+-</dict>
+-```
++### Callback URLs served over plain HTTP (development only)
+ 
+-Neither is needed for live keys — remove both before release builds.
++Only if your `callbackUrl` is a plain `http://` address, such as a local dev server, do you need to allow cleartext traffic. On Android, add `android:usesCleartextTraffic="true"` to `<application>`. On iOS, add an `NSAppTransportSecurity` exception for that domain in `Info.plist`. Remove both before release.
+ 
+ ## Usage
+ 
+@@ -59,7 +68,7 @@ Neither is needed for live keys — remove both before release builds.
+ Your server calls `POST https://api.paystack.co/transaction/initialize` and returns the `authorization_url` and `reference` to your app. Pass your dashboard's `callbackUrl` so the WebView knows which redirect means "payment done" — if omitted, the package falls back to watching Paystack's standard `standard.paystack.co/close` URLs.
+ 
+ ```dart
+-import 'package:flutter_paystack_modal/paystack_bottomsheet.dart';
++import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
+ 
+ // 1. Initialize via your backend
+ final result = await myApi.initializePayment(
+@@ -103,6 +112,8 @@ await showPaystackPayment(
+ 
+ ### Testing (inline mode)
+ 
++<!-- Check inline mode against a Paystack test key before publishing. -->
++
+ ```dart
+ final config = PaystackConfig.inline(
+   publicKey: 'pk_test_...',
+@@ -171,21 +182,27 @@ PaystackConfig.inline({
+ })
+ ```
+ 
+-### `PaymentState`
++### Payment states
+ 
+-A sealed class covering the whole flow — pattern-match it if you build custom UI on top of the sheet:
++The sheet moves through the states of the sealed `PaymentState` class and handles each one for you:
+ 
+-```dart
+-switch (state) {
+-  case PaymentIdle():       // sheet visible, nothing happening yet
+-  case PaymentLoading():    // checkout WebView loading
+-  case PaymentReady():      // user can interact with checkout
+-  case PaymentVerifying():  // redirect received, onVerify running
+-  case PaymentSuccess(:final reference):
+-  case PaymentError(:final message):
+-}
+-```
++| State | What the sheet does |
++| --- | --- |
++| `PaymentLoading` | Shows a loader while the checkout page loads (times out after 30 seconds) |
++| `PaymentReady` | Checkout is interactive |
++| `PaymentVerifying` | Paystack redirected; your `onVerify` is running |
++| `PaymentSuccess` | Calls `onSuccess`, plays a short success animation, then closes |
++| `PaymentCancelled` | Calls `onClosed` and closes |
++| `PaymentError` | Calls `onError` and shows the message in a SnackBar |
++
++## Example
++
++A runnable app is in [`example/`](example/lib/main.dart).
++
++## Issues and contributions
++
++Bug reports and pull requests are welcome on [GitHub](https://github.com/Shegzzy/flutter_paystack_modal/issues).
+ 
+ ## License
+ 
+-MIT — see [LICENSE](LICENSE).
++MIT. See [LICENSE](LICENSE).
+diff --git a/example/analysis_options.yaml b/example/analysis_options.yaml
+new file mode 100644
+index 0000000..e46654b
+--- /dev/null
++++ b/example/analysis_options.yaml
+@@ -0,0 +1,7 @@
++analyzer:
++  exclude:
++    - build/**
++include: package:flutter_lints/flutter.yaml
++
++# Additional information about this file can be found at
++# https://dart.dev/guides/language/analysis-options
+diff --git a/example/lib/main.dart b/example/lib/main.dart
+new file mode 100644
+index 0000000..1e654ba
+--- /dev/null
++++ b/example/lib/main.dart
+@@ -0,0 +1,84 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
++
++/// Run this example with a test transaction from your own backend.
++///
++/// 1. On your server, call `POST https://api.paystack.co/transaction/initialize`
++///    with your secret test key, and set `callback_url` to [callbackUrl].
++/// 2. Paste the `authorization_url` and `reference` it returns below.
++/// 3. Run the app and tap "Pay".
++///
++/// Never put your secret key in a mobile app.
++const publicKey = 'pk_test_xxxxxxxxxxxxxxxxxxxxxxxx';
++const authorizationUrl = 'https://checkout.paystack.com/your_access_code';
++const reference = 'your_reference';
++const callbackUrl = 'https://example.com/payment/callback';
++
++void main() => runApp(const ExampleApp());
++
++class ExampleApp extends StatelessWidget {
++  const ExampleApp({super.key});
++
++  @override
++  Widget build(BuildContext context) {
++    return MaterialApp(
++      title: 'flutter_paystack_modal example',
++      theme: ThemeData(colorSchemeSeed: const Color(0xFF0BA4DB)),
++      home: const CheckoutPage(),
++    );
++  }
++}
++
++class CheckoutPage extends StatefulWidget {
++  const CheckoutPage({super.key});
++
++  @override
++  State<CheckoutPage> createState() => _CheckoutPageState();
++}
++
++class _CheckoutPageState extends State<CheckoutPage> {
++  String _status = 'Not started';
++
++  Future<void> _pay() async {
++    const config = PaystackConfig.withAuthUrl(
++      publicKey: publicKey,
++      authorizationUrl: authorizationUrl,
++      email: 'customer@example.com',
++      amountInSubunit: 150000, // NGN 1,500
++      reference: reference,
++      callbackUrl: callbackUrl,
++    );
++
++    await showPaystackPayment(
++      context: context,
++      config: config,
++      title: 'Pro plan',
++      description: 'Monthly subscription',
++      onVerify: (ref) async {
++        // Call your backend here to verify `ref` with Paystack.
++        // Throw if verification fails.
++        await Future<void>.delayed(const Duration(seconds: 1));
++      },
++      onSuccess: (ref) => setState(() => _status = 'Paid: $ref'),
++      onClosed: () => setState(() => _status = 'Cancelled'),
++      onError: (error) => setState(() => _status = 'Error: $error'),
++    );
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    return Scaffold(
++      appBar: AppBar(title: const Text('flutter_paystack_modal')),
++      body: Center(
++        child: Column(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            Text(_status),
++            const SizedBox(height: 16),
++            FilledButton(onPressed: _pay, child: const Text('Pay ₦1,500')),
++          ],
++        ),
++      ),
++    );
++  }
++}
+diff --git a/example/pubspec.yaml b/example/pubspec.yaml
+new file mode 100644
+index 0000000..3569747
+--- /dev/null
++++ b/example/pubspec.yaml
+@@ -0,0 +1,16 @@
++name: flutter_paystack_modal_example
++description: Example app for flutter_paystack_modal.
++publish_to: none
++
++environment:
++  sdk: ^3.6.0
++  flutter: ">=3.27.0"
++
++dependencies:
++  flutter:
++    sdk: flutter
++  flutter_paystack_modal:
++    path: ../
++
++dev_dependencies:
++  flutter_lints: ^5.0.0
+diff --git a/lib/flutter_paystack_modal.dart b/lib/flutter_paystack_modal.dart
+new file mode 100644
+index 0000000..e903002
+--- /dev/null
++++ b/lib/flutter_paystack_modal.dart
+@@ -0,0 +1,83 @@
++/// Paystack checkout in a bottom-sheet modal.
++///
++/// Call [showPaystackPayment] with a [PaystackConfig] to open the sheet.
++library;
++
++export 'src/paystack_bottom_sheet.dart';
++export 'src/models/paystack_config.dart';
++export 'src/models/payment_state.dart';
++export 'src/widgets/payment_summary_card.dart';
++
++import 'package:flutter/material.dart';
++import 'src/paystack_bottom_sheet.dart';
++import 'src/models/paystack_config.dart';
++
++/// Shows the Paystack payment bottom sheet.
++///
++/// ─── authUrl mode (production) ────────────────────────────────────────────
++///
++/// 1. Your backend calls POST /transaction/initialize and returns
++///    authorization_url, reference, and your callback_url.
++///
++/// 2. Pass callbackUrl — this is the URL your Paystack dashboard is
++///    configured to redirect to after payment. The WebView detects when
++///    Paystack navigates to this URL and fires onSuccess.
++///    Without it, the package can't know when payment is done.
++///
++/// ```dart
++/// final config = PaystackConfig.withAuthUrl(
++///   publicKey: 'pk_live_...',
++///   authorizationUrl: result.authorizationUrl,
++///   email: 'user@example.com',
++///   amountInSubunit: 150000,
++///   reference: result.reference,
++///   callbackUrl: 'https://yourapp.com/payment/callback', // ← required
++/// );
++///
++/// await showPaystackPayment(
++///   context: context,
++///   config: config,
++///   onVerify: (ref) async => await myApi.verifyPayment(ref),
++///   onSuccess: (ref) => Navigator.pushNamed(context, '/success'),
++///   onClosed: () => print('cancelled'),
++///   onError: (e) => print('error: $e'),
++/// );
++/// ```
++///
++/// ─── inline mode (testing) ────────────────────────────────────────────────
++///
++/// ```dart
++/// final config = PaystackConfig.inline(
++///   publicKey: 'pk_test_...',
++///   email: 'test@example.com',
++///   amountInSubunit: 150000,
++///   reference: 'TXN_${DateTime.now().millisecondsSinceEpoch}',
++/// );
++/// ```
++Future<void> showPaystackPayment({
++  required BuildContext context,
++  required PaystackConfig config,
++  String? title,
++  String? description,
++  void Function()? onClosed,
++  Future<void> Function(String reference)? onVerify,
++  void Function(String reference)? onSuccess,
++  void Function(String error)? onError,
++}) {
++  return showModalBottomSheet(
++    context: context,
++    isScrollControlled: true,
++    backgroundColor: Colors.transparent,
++    isDismissible: false,
++    enableDrag: false,
++    builder: (_) => PaystackBottomSheet(
++      config: config,
++      title: title,
++      description: description,
++      onClosed: onClosed,
++      onVerify: onVerify,
++      onSuccess: onSuccess,
++      onError: onError,
++    ),
++  );
++}
+diff --git a/lib/paystack_bottomsheet.dart b/lib/paystack_bottomsheet.dart
+index 01dc026..d13777b 100644
+--- a/lib/paystack_bottomsheet.dart
++++ b/lib/paystack_bottomsheet.dart
+@@ -1,80 +1,7 @@
++/// Deprecated entry point, kept so existing imports keep working.
++@Deprecated(
++  'Import package:flutter_paystack_modal/flutter_paystack_modal.dart instead.',
++)
+ library;
+ 
+-export 'src/paystack_bottom_sheet.dart';
+-export 'src/models/paystack_config.dart';
+-export 'src/models/payment_state.dart';
+-export 'src/widgets/payment_summary_card.dart';
+-
+-import 'package:flutter/material.dart';
+-import 'src/paystack_bottom_sheet.dart';
+-import 'src/models/paystack_config.dart';
+-
+-/// Shows the Paystack payment bottom sheet.
+-///
+-/// ─── authUrl mode (production) ────────────────────────────────────────────
+-///
+-/// 1. Your backend calls POST /transaction/initialize and returns
+-///    authorization_url, reference, and your callback_url.
+-///
+-/// 2. Pass callbackUrl — this is the URL your Paystack dashboard is
+-///    configured to redirect to after payment. The WebView detects when
+-///    Paystack navigates to this URL and fires onSuccess.
+-///    Without it, the package can't know when payment is done.
+-///
+-/// ```dart
+-/// final config = PaystackConfig.withAuthUrl(
+-///   publicKey: 'pk_live_...',
+-///   authorizationUrl: result.authorizationUrl,
+-///   email: 'user@example.com',
+-///   amountInSubunit: 150000,
+-///   reference: result.reference,
+-///   callbackUrl: 'https://yourapp.com/payment/callback', // ← required
+-/// );
+-///
+-/// await showPaystackPayment(
+-///   context: context,
+-///   config: config,
+-///   onVerify: (ref) async => await myApi.verifyPayment(ref),
+-///   onSuccess: (ref) => Navigator.pushNamed(context, '/success'),
+-///   onClosed: () => print('cancelled'),
+-///   onError: (e) => print('error: $e'),
+-/// );
+-/// ```
+-///
+-/// ─── inline mode (testing) ────────────────────────────────────────────────
+-///
+-/// ```dart
+-/// final config = PaystackConfig.inline(
+-///   publicKey: 'pk_test_...',
+-///   email: 'test@example.com',
+-///   amountInSubunit: 150000,
+-///   reference: 'TXN_${DateTime.now().millisecondsSinceEpoch}',
+-/// );
+-/// ```
+-Future<void> showPaystackPayment({
+-  required BuildContext context,
+-  required PaystackConfig config,
+-  String? title,
+-  String? description,
+-  void Function()? onClosed,
+-  Future<void> Function(String reference)? onVerify,
+-  void Function(String reference)? onSuccess,
+-  void Function(String error)? onError,
+-}) {
+-  return showModalBottomSheet(
+-    context: context,
+-    isScrollControlled: true,
+-    backgroundColor: Colors.transparent,
+-    isDismissible: false,
+-    enableDrag: false,
+-    builder: (_) => PaystackBottomSheet(
+-      config: config,
+-      title: title,
+-      description: description,
+-      onClosed: onClosed,
+-      onVerify: onVerify,
+-      onSuccess: onSuccess,
+-      onError: onError,
+-    ),
+-  );
+-}
++export 'flutter_paystack_modal.dart';
+diff --git a/lib/src/models/paystack_config.dart b/lib/src/models/paystack_config.dart
+index fb0f872..985dcea 100644
+--- a/lib/src/models/paystack_config.dart
++++ b/lib/src/models/paystack_config.dart
+@@ -45,7 +45,8 @@ class PaystackConfig {
+   }
+ 
+   /// Human-readable amount string, e.g. `₦1,500.00`.
+-  String get formattedAmount => AmountFormatter.format(amountInSubunit, currency);
++  String get formattedAmount =>
++      AmountFormatter.format(amountInSubunit, currency);
+ 
+   bool get isAuthUrlMode => mode == PaystackMode.authUrl;
+ }
+diff --git a/lib/src/paystack_bottom_sheet.dart b/lib/src/paystack_bottom_sheet.dart
+index 2a710dd..2383924 100644
+--- a/lib/src/paystack_bottom_sheet.dart
++++ b/lib/src/paystack_bottom_sheet.dart
+@@ -292,7 +292,9 @@ class _SheetHeader extends StatelessWidget {
+ 
+           // Thin divider
+           const SizedBox(height: 10),
+-          Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
++          Divider(
++              height: 1,
++              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+         ],
+       ),
+     );
+diff --git a/lib/src/providers/paystack_provider.dart b/lib/src/providers/paystack_provider.dart
+index d6a8723..f2f9dfe 100644
+--- a/lib/src/providers/paystack_provider.dart
++++ b/lib/src/providers/paystack_provider.dart
+@@ -124,7 +124,9 @@ class PaystackProvider extends ChangeNotifier {
+ 
+             // Ignore errors on known terminal pages (they 404 by design).
+             if (UrlClassifier.isKnownSuccessUrl(url) ||
+-                UrlClassifier.isKnownCancelUrl(url)) return;
++                UrlClassifier.isKnownCancelUrl(url)) {
++              return;
++            }
+ 
+             // Ignore sub-resource errors (ads, analytics, fonts, etc.)
+             if (error.isForMainFrame != null && !error.isForMainFrame!) return;
+diff --git a/lib/src/widgets/paystack_webview.dart b/lib/src/widgets/paystack_webview.dart
+index 2e87864..bfaa170 100644
+--- a/lib/src/widgets/paystack_webview.dart
++++ b/lib/src/widgets/paystack_webview.dart
+@@ -231,7 +231,8 @@ class _SuccessOverlay extends StatelessWidget {
+ class _ErrorOverlay extends StatelessWidget {
+   final String message;
+   final VoidCallback onRetry;
+-  const _ErrorOverlay({super.key, required this.message, required this.onRetry});
++  const _ErrorOverlay(
++      {super.key, required this.message, required this.onRetry});
+ 
+   @override
+   Widget build(BuildContext context) {
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 3df5390..c8cba51 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,14 +1,21 @@
+ name: flutter_paystack_modal
+-description: >
+-  A Flutter package that opens Paystack's checkout inside a bottom sheet modal
+-  using a fully-controlled WebView — reliable onSuccess and onError callbacks,
+-  no dependency on flutter_paystack_plus or paystack_payment.
+-version: 1.0.5
+-homepage: https://github.com/Shegzzy/flutter_paystack_modal
++description: >-
++  Paystack checkout in a Flutter bottom-sheet modal. Intercepts Paystack's
++  redirects for reliable success, cancel and error callbacks, with a hook for
++  server-side verification.
++version: 1.1.0
++repository: https://github.com/Shegzzy/flutter_paystack_modal
++issue_tracker: https://github.com/Shegzzy/flutter_paystack_modal/issues
++topics:
++  - paystack
++  - payment
++  - checkout
++  - webview
++  - bottom-sheet
+ 
+ environment:
+-  sdk: ">=3.0.0 <4.0.0"
+-  flutter: ">=3.10.0"
++  sdk: ^3.6.0
++  flutter: ">=3.27.0"
+ 
+ dependencies:
+   flutter:
+@@ -21,4 +28,11 @@ dev_dependencies:
+     sdk: flutter
+   flutter_lints: ^5.0.0
+ 
++# Add once you have screenshots in the repo (PNG/JPG/GIF/WebP, under 4 MB each):
++# screenshots:
++#   - description: Paystack checkout open in the bottom sheet
++#     path: doc/screenshots/checkout.png
++#   - description: Verifying the payment before onSuccess fires
++#     path: doc/screenshots/verifying.png
++
+ flutter:
+diff --git a/test/paystack_bottomsheet_test.dart b/test/flutter_paystack_modal_test.dart
+similarity index 98%
+rename from test/paystack_bottomsheet_test.dart
+rename to test/flutter_paystack_modal_test.dart
+index b94ad2b..0446d4d 100644
+--- a/test/paystack_bottomsheet_test.dart
++++ b/test/flutter_paystack_modal_test.dart
+@@ -1,4 +1,4 @@
+-import 'package:flutter_paystack_modal/paystack_bottomsheet.dart';
++import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
+ import 'package:flutter_paystack_modal/src/utils/amount_formatter.dart';
+ import 'package:flutter_paystack_modal/src/utils/url_classifier.dart';
+ import 'package:flutter_test/flutter_test.dart';

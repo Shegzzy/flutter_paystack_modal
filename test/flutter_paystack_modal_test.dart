@@ -1,4 +1,4 @@
-import 'package:flutter_paystack_modal/paystack_bottomsheet.dart';
+import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
 import 'package:flutter_paystack_modal/src/utils/amount_formatter.dart';
 import 'package:flutter_paystack_modal/src/utils/url_classifier.dart';
 import 'package:flutter_test/flutter_test.dart';

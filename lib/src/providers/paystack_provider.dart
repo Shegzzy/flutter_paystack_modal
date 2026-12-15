@@ -124,7 +124,9 @@ class PaystackProvider extends ChangeNotifier {
 
             // Ignore errors on known terminal pages (they 404 by design).
             if (UrlClassifier.isKnownSuccessUrl(url) ||
-                UrlClassifier.isKnownCancelUrl(url)) return;
+                UrlClassifier.isKnownCancelUrl(url)) {
+              return;
+            }
 
             // Ignore sub-resource errors (ads, analytics, fonts, etc.)
             if (error.isForMainFrame != null && !error.isForMainFrame!) return;

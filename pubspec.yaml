@@ -1,14 +1,21 @@
 name: flutter_paystack_modal
-description: >
-  A Flutter package that opens Paystack's checkout inside a bottom sheet modal
-  using a fully-controlled WebView — reliable onSuccess and onError callbacks,
-  no dependency on flutter_paystack_plus or paystack_payment.
-version: 1.0.5
-homepage: https://github.com/Shegzzy/flutter_paystack_modal
+description: >-
+  Paystack checkout in a Flutter bottom-sheet modal. Intercepts Paystack's
+  redirects for reliable success, cancel and error callbacks, with a hook for
+  server-side verification.
+version: 1.1.0
+repository: https://github.com/Shegzzy/flutter_paystack_modal
+issue_tracker: https://github.com/Shegzzy/flutter_paystack_modal/issues
+topics:
+  - paystack
+  - payment
+  - checkout
+  - webview
+  - bottom-sheet
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
-  flutter: ">=3.10.0"
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
 
 dependencies:
   flutter:
@@ -20,5 +27,12 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
+# Add once you have screenshots in the repo (PNG/JPG/GIF/WebP, under 4 MB each):
+# screenshots:
+#   - description: Paystack checkout open in the bottom sheet
+#     path: doc/screenshots/checkout.png
+#   - description: Verifying the payment before onSuccess fires
+#     path: doc/screenshots/verifying.png
 
 flutter:

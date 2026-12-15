@@ -1,0 +1,16 @@
+name: flutter_paystack_modal_example
+description: Example app for flutter_paystack_modal.
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_paystack_modal:
+    path: ../
+
+dev_dependencies:
+  flutter_lints: ^5.0.0

@@ -1,6 +1,16 @@
 # flutter_paystack_modal
 
-A Flutter package that opens Paystack's checkout inside a bottom-sheet modal using a fully-controlled `WebViewController` — built from scratch on `webview_flutter`, with no dependency on `flutter_paystack_plus` or `paystack_payment`.
+[![pub package](https://img.shields.io/pub/v/flutter_paystack_modal.svg)](https://pub.dev/packages/flutter_paystack_modal)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Paystack checkout inside a Flutter bottom-sheet modal, built on `webview_flutter` with a fully controlled `WebViewController`. No dependency on `flutter_paystack_plus` or `paystack_payment`.
+
+<!-- Add screenshots here once they're in the repo, e.g.
+<p>
+  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/checkout.png" width="260" alt="Checkout in the bottom sheet">
+  <img src="https://raw.githubusercontent.com/Shegzzy/flutter_paystack_modal/main/doc/screenshots/verifying.png" width="260" alt="Verifying the payment">
+</p>
+-->
 
 ## Why this package?
 
@@ -11,46 +21,45 @@ Existing Paystack packages rely on the Paystack JS SDK's own callback mechanism 
 **Other things it gets right:**
 
 - **Verification is part of the flow.** The `onVerify` hook runs your backend verification *between* Paystack's redirect and `onSuccess`, so "success" in your app always means "verified on your server" — never just "the WebView said so."
-- **Exhaustive payment states.** The flow is modelled as a sealed `PaymentState` class (`PaymentIdle`, `PaymentLoading`, `PaymentReady`, `PaymentVerifying`, `PaymentSuccess`, `PaymentError`) — the compiler forces you to handle every case.
+- **Clear payment states.** The sheet tracks the whole flow as a sealed `PaymentState` (loading, ready, verifying, success, cancelled, error) and handles each one, so a payment never ends in a silent, unknown state.
 - **Backend-first by design.** Production mode expects a server-initialized transaction (`authorization_url` + `reference`); your secret key never touches the client.
 
 ## Installation
 
-```yaml
-dependencies:
-  flutter_paystack_modal: ^1.0.1
+```sh
+flutter pub add flutter_paystack_modal
 ```
 
-Or straight from GitHub while it's not yet on pub.dev:
+Then import it:
 
-```yaml
-dependencies:
-  flutter_paystack_modal:
-    git:
-      url: https://github.com/Shegzzy/flutter_paystack_modal
+```dart
+import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
 ```
 
-### Android — cleartext traffic (test keys only)
+### Requirements
 
-In `android/app/src/main/AndroidManifest.xml`, inside `<application>`:
+| | Minimum |
+| --- | --- |
+| Flutter | 3.27 |
+| Dart | 3.6 |
+| Android | API 24 (`minSdk = 24`) |
+| iOS | 13.0 |
+
+### Android
+
+Set `minSdk` to at least 24 in `android/app/build.gradle(.kts)`, and make sure the main `android/app/src/main/AndroidManifest.xml` (not just the debug one) has internet access:
 
 ```xml
-android:usesCleartextTraffic="true"
+<uses-permission android:name="android.permission.INTERNET"/>
 ```
 
-### iOS — arbitrary loads (test keys only)
+### iOS
 
-In `ios/Runner/Info.plist`:
+Set the iOS deployment target to 13.0 or higher. No other setup is needed: Paystack's checkout is served over HTTPS.
 
-```xml
-<key>NSAppTransportSecurity</key>
-<dict>
-  <key>NSAllowsArbitraryLoads</key>
-  <true/>
-</dict>
-```
+### Callback URLs served over plain HTTP (development only)
 
-Neither is needed for live keys — remove both before release builds.
+Only if your `callbackUrl` is a plain `http://` address, such as a local dev server, do you need to allow cleartext traffic. On Android, add `android:usesCleartextTraffic="true"` to `<application>`. On iOS, add an `NSAppTransportSecurity` exception for that domain in `Info.plist`. Remove both before release.
 
 ## Usage
 
@@ -59,7 +68,7 @@ Neither is needed for live keys — remove both before release builds.
 Your server calls `POST https://api.paystack.co/transaction/initialize` and returns the `authorization_url` and `reference` to your app. Pass your dashboard's `callbackUrl` so the WebView knows which redirect means "payment done" — if omitted, the package falls back to watching Paystack's standard `standard.paystack.co/close` URLs.
 
 ```dart
-import 'package:flutter_paystack_modal/paystack_bottomsheet.dart';
+import 'package:flutter_paystack_modal/flutter_paystack_modal.dart';
 
 // 1. Initialize via your backend
 final result = await myApi.initializePayment(
@@ -102,6 +111,8 @@ await showPaystackPayment(
 ```
 
 ### Testing (inline mode)
+
+<!-- Check inline mode against a Paystack test key before publishing. -->
 
 ```dart
 final config = PaystackConfig.inline(
@@ -171,21 +182,27 @@ PaystackConfig.inline({
 })
 ```
 
-### `PaymentState`
+### Payment states
 
-A sealed class covering the whole flow — pattern-match it if you build custom UI on top of the sheet:
+The sheet moves through the states of the sealed `PaymentState` class and handles each one for you:
 
-```dart
-switch (state) {
-  case PaymentIdle():       // sheet visible, nothing happening yet
-  case PaymentLoading():    // checkout WebView loading
-  case PaymentReady():      // user can interact with checkout
-  case PaymentVerifying():  // redirect received, onVerify running
-  case PaymentSuccess(:final reference):
-  case PaymentError(:final message):
-}
-```
+| State | What the sheet does |
+| --- | --- |
+| `PaymentLoading` | Shows a loader while the checkout page loads (times out after 30 seconds) |
+| `PaymentReady` | Checkout is interactive |
+| `PaymentVerifying` | Paystack redirected; your `onVerify` is running |
+| `PaymentSuccess` | Calls `onSuccess`, plays a short success animation, then closes |
+| `PaymentCancelled` | Calls `onClosed` and closes |
+| `PaymentError` | Calls `onError` and shows the message in a SnackBar |
+
+## Example
+
+A runnable app is in [`example/`](example/lib/main.dart).
+
+## Issues and contributions
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/Shegzzy/flutter_paystack_modal/issues).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

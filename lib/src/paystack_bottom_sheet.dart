@@ -292,7 +292,9 @@ class _SheetHeader extends StatelessWidget {
 
           // Thin divider
           const SizedBox(height: 10),
-          Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+          Divider(
+              height: 1,
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
         ],
       ),
     );

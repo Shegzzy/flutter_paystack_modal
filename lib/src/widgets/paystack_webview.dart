@@ -231,7 +231,8 @@ class _SuccessOverlay extends StatelessWidget {
 class _ErrorOverlay extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
-  const _ErrorOverlay({super.key, required this.message, required this.onRetry});
+  const _ErrorOverlay(
+      {super.key, required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
