@@ -28,10 +28,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 
-  screenshots:
-    - description: Paystack checkout open in the bottom sheet
-      path: doc/screenshots/checkout.png
-    - description: Verifying the payment before onSuccess fires
-      path: doc/screenshots/verifying.png
+screenshots:
+  - description: Paystack checkout open in the bottom sheet
+    path: doc/screenshots/checkout.png
+  - description: Verifying the payment before onSuccess fires
+    path: doc/screenshots/verifying.png
 
 flutter:
