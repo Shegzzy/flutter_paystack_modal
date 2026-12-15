@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/flutter_paystack_modal.svg)](https://pub.dev/packages/flutter_paystack_modal)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Paystack checkout inside a Flutter bottom-sheet modal, built on `webview_flutter` with a fully controlled `WebViewController`. No dependency on `flutter_paystack_plus` or `paystack_payment`.
+Paystack checkout inside a Flutter bottom-sheet modal, built on webview_flutter with a fully controlled WebViewController and no third-party Paystack SDK.
 
 <!-- Add screenshots here once they're in the repo, e.g.
 <p>
