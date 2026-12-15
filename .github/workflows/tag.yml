@@ -1,9 +1,7 @@
 name: Auto Tag & Version Bump
 
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 jobs:
   tag:
